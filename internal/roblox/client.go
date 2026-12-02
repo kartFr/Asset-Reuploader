@@ -25,9 +25,19 @@ type Client struct {
 }
 
 func NewClient(cookie string) (*Client, error) {
+	var transport http.RoundTripper
+	if defaultTransport, ok := http.DefaultTransport.(*http.Transport); ok {
+		cloned := defaultTransport.Clone()
+		cloned.MaxIdleConns = 100
+		cloned.MaxIdleConnsPerHost = 100
+		cloned.IdleConnTimeout = 90 * time.Second
+		transport = cloned
+	}
+
 	c := &Client{
 		httpClient: &http.Client{
-			Timeout: 30 * time.Second,
+			Timeout:   30 * time.Second,
+			Transport: transport,
 		},
 	}
 
@@ -39,7 +49,8 @@ func NewClient(cookie string) (*Client, error) {
 }
 
 func (c *Client) SetCookie(cookie string) error {
-	c.Cookie = strings.TrimSpace(cookie)
+	cookie = strings.TrimSpace(cookie)
+	c.Cookie = cookie
 
 	if !strings.Contains(cookie, cookieWarning) {
 		return ErrNoWarning
@@ -51,7 +62,6 @@ func (c *Client) SetCookie(cookie string) error {
 	}
 
 	c.UserInfo = userInfo
-	c.Cookie = cookie
 	return nil
 }
 
